@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EPF Retirement Simulator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+/* NETWORTHIFY-INSPIRED THEME */
+:root {
+  --bg: #ffffff;
+  --bg-alt: #f8f9fa;
+  --text: #1a1a1a;
+  --text-light: #666666;
+  --text-muted: #888888;
+  --accent: #2b6cb0;
+  --accent-hover: #2c5282;
+  --accent-light: #ebf8ff;
+  --success: #38a169;
+  --warning: #d69e2e;
+  --danger: #e53e3e;
+  --border: #e2e8f0;
+  --border-light: #edf2f7;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  --radius: 6px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+input, select, button { font-size: 16px; }
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* HEADER */
+.header {
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.header-left { display: flex; align-items: center; gap: 12px; }
+.header-logo { font-size: 20px; font-weight: 700; color: var(--accent); letter-spacing: -0.02em; }
+.header-logo span { color: var(--text-light); font-weight: 400; }
+.header-sub { font-size: 13px; color: var(--text-muted); font-weight: 400; }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.report-btn {
+  background: var(--accent); color: #fff; border: none; border-radius: var(--radius);
+  padding: 8px 16px; font-family: var(--font); font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: background 0.15s ease;
+}
+.report-btn:hover { background: var(--accent-hover); }
+
+/* CONTAINER */
+.container { max-width: 720px; margin: 0 auto; padding: 32px 24px 64px; }
+
+/* INTRO */
+.intro { text-align: center; margin-bottom: 40px; }
+.intro h1 { font-size: 28px; font-weight: 700; color: var(--text); margin-bottom: 8px; letter-spacing: -0.02em; }
+.intro p { font-size: 16px; color: var(--text-light); max-width: 560px; margin: 0 auto; line-height: 1.6; }
+
+/* SECTIONS */
+.section {
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  margin-bottom: 24px; overflow: hidden;
+}
+.section-header {
+  background: var(--bg-alt); padding: 14px 20px; border-bottom: 1px solid var(--border);
+  font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-light);
+}
+.section-body { padding: 20px; }
+
+/* FORM GRID */
+.form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group.full { grid-column: 1 / -1; }
+.form-group label { font-size: 13px; font-weight: 500; color: var(--text-light); }
+.form-group input, .form-group select {
+  height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; font-weight: 500;
+  outline: none; transition: border-color 0.15s, box-shadow 0.15s; -moz-appearance: textfield;
+}
+.form-group input::-webkit-inner-spin-button, .form-group input::-webkit-outer-spin-button { -webkit-appearance: none; }
+.form-group input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(43,108,176,0.1); }
+.form-group .hint { font-size: 12px; color: var(--text-muted); }
+
+/* MODE SELECTOR */
+.mode-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); }
+.mode-tab {
+  flex: 1; padding: 12px; background: var(--bg-alt); border: none; border-right: 1px solid var(--border);
+  font-family: var(--font); font-size: 13px; font-weight: 500; color: var(--text-light);
+  cursor: pointer; transition: all 0.15s; text-align: center;
+}
+.mode-tab:last-child { border-right: none; }
+.mode-tab:hover { background: var(--border-light); color: var(--text); }
+.mode-tab.active { background: var(--accent); color: #fff; font-weight: 600; }
+.mode-content { padding: 20px; }
+.mode-note {
+  font-size: 14px; color: var(--text-light); line-height: 1.6;
+  background: var(--accent-light); padding: 16px; border-radius: var(--radius); border-left: 3px solid var(--accent);
+}
+
+/* BRIDGE */
+.bridge {
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center;
+  padding: 20px; background: var(--bg-alt); border-top: 1px solid var(--border);
+}
+.bridge-left { text-align: left; }
+.bridge-right { text-align: right; }
+.bridge-center { text-align: center; color: var(--text-muted); font-size: 13px; }
+.bridge-center .arrow { display: block; font-size: 20px; color: var(--accent); margin-bottom: 2px; }
+.bridge-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 4px; }
+.bridge-value { font-size: 22px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
+.bridge-value.accent { color: var(--accent); }
+.bridge-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+/* RESULTS HERO */
+.results-hero {
+  text-align: center; padding: 32px 20px;
+  background: linear-gradient(180deg, var(--accent-light) 0%, var(--bg) 100%);
+  border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 24px;
+}
+.results-hero .hero-label { font-size: 13px; color: var(--text-light); margin-bottom: 8px; }
+.results-hero .hero-value { font-size: 42px; font-weight: 800; color: var(--accent); letter-spacing: -0.03em; line-height: 1.1; }
+.results-hero .hero-sub { font-size: 15px; color: var(--text-light); margin-top: 8px; }
+
+/* KPI GRID */
+.kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+.kpi-card {
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px; text-align: center; transition: box-shadow 0.15s;
+}
+.kpi-card:hover { box-shadow: var(--shadow); }
+.kpi-card .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 6px; }
+.kpi-card .kpi-value { font-size: 18px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+.kpi-card .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.kpi-card.success .kpi-value { color: var(--success); }
+.kpi-card.danger .kpi-value { color: var(--danger); }
+.kpi-card.warning .kpi-value { color: var(--warning); }
+
+/* STORY */
+.story-box { background: var(--bg-alt); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 24px; }
+.story-box h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-light); margin-bottom: 12px; }
+.story-box p { font-size: 14px; color: var(--text-light); line-height: 1.7; margin-bottom: 10px; }
+.story-box p:last-child { margin-bottom: 0; }
+.story-box strong { color: var(--text); font-weight: 600; }
+.verdict { margin-top: 12px; padding: 12px 16px; border-radius: var(--radius); font-size: 14px; font-weight: 600; }
+.verdict.good { background: #f0fff4; color: var(--success); border: 1px solid #c6f6d5; }
+.verdict.warn { background: #fffaf0; color: #c05621; border: 1px solid #feebc8; }
+.verdict.bad { background: #fff5f5; color: var(--danger); border: 1px solid #fed7d7; }
+
+/* CHARTS */
+.chart-section { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 24px; }
+.chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+.chart-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-light); }
+.chart-legend { display: flex; gap: 16px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.chart-wrap { position: relative; height: 260px; }
+.chart-wrap.small { height: 200px; }
+.chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+
+/* SCENARIOS */
+.scenario-header { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-light); margin-bottom: 12px; padding: 0 4px; }
+.scenario-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+.scenario-card {
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px; transition: box-shadow 0.15s, border-color 0.15s;
+}
+.scenario-card:hover { box-shadow: var(--shadow); }
+.scenario-card.active { border-color: var(--accent); background: var(--accent-light); }
+.scenario-card .sc-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.scenario-card .sc-row { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; font-size: 13px; border-bottom: 1px solid var(--border-light); }
+.scenario-card .sc-row:last-child { border-bottom: none; }
+.scenario-card .sc-label { color: var(--text-muted); }
+.scenario-card .sc-value { font-weight: 600; color: var(--text); font-family: var(--font-mono); font-size: 12px; }
+
+/* DISCLAIMER */
+.disclaimer-section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
+.disclaimer-section summary { font-size: 13px; color: var(--accent); cursor: pointer; font-weight: 500; list-style: none; }
+.disclaimer-section summary::-webkit-details-marker { display: none; }
+.disclaimer-section summary::before { content: "▸ "; display: inline-block; margin-right: 4px; transition: transform 0.15s; }
+.disclaimer-section[open] summary::before { transform: rotate(90deg); }
+.disclaimer-section p { font-size: 12px; color: var(--text-muted); line-height: 1.7; margin-top: 10px; }
+
+/* FOOTER */
+.footer { text-align: center; padding: 24px; font-size: 12px; color: var(--text-muted); border-top: 1px solid var(--border); margin-top: 40px; }
+
+/* MOBILE */
+@media (max-width: 640px) {
+  .header { height: auto; min-height: 56px; padding: 10px 16px; gap: 10px; }
+  .header-left { min-width: 0; }
+  .report-btn { padding: 9px 11px; font-size: 12px; white-space: nowrap; }
+  .container { padding: 20px 16px 40px; }
+  .intro { margin-bottom: 28px; }
+  .intro h1 { font-size: 25px; line-height: 1.2; }
+  .section-body, .mode-content, .chart-section { padding: 16px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .form-group input, .form-group select { width: 100%; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .kpi-card { padding: 14px 10px; }
+  .kpi-card .kpi-value { font-size: 17px; overflow-wrap: anywhere; }
+  .chart-row { grid-template-columns: 1fr; }
+  .scenario-grid { grid-template-columns: 1fr; }
+  .bridge { grid-template-columns: 1fr; gap: 12px; text-align: center; }
+  .bridge-left, .bridge-right { text-align: center; }
+  .header-sub { display: none; }
+  .results-hero .hero-value { font-size: 32px; }
+  .chart-wrap { height: 230px; }
+}
+@media (max-width: 420px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+}
+
+/* FLASH */
+@keyframes flash-up { 0% { background: rgba(56,161,105,0.1); } 100% { background: transparent; } }
+@keyframes flash-down { 0% { background: rgba(229,62,62,0.1); } 100% { background: transparent; } }
+.flash-up { animation: flash-up 0.5s ease-out; }
+.flash-down { animation: flash-down 0.5s ease-out; }
+</style>
+<base target="_blank">
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <span class="header-logo">EPF<span>Sim</span></span>
+    <span class="header-sub">Retirement Planning Dashboard</span>
+  </div>
+  <div class="header-right">
+    <button class="report-btn" type="button" onclick="downloadReport()">Download PDF Report</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="intro">
+    <h1>EPF Retirement Simulator</h1>
+    <p>Estimate when you can retire based on your EPF savings, salary growth, and desired lifestyle. Adjust the numbers and watch your retirement timeline change.</p>
+  </div>
+
+  <div class="section">
+    <div class="section-header">Personal Details</div>
+    <div class="section-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Current Age</label><input type="number" id="curAge" value="30" min="18" max="70"></div>
+        <div class="form-group"><label>Retirement Age</label><input type="number" id="retAge" value="55" min="20" max="80"></div>
+        <div class="form-group"><label>Life Expectancy</label><input type="number" id="lifeExp" value="72" min="50" max="100"></div>
+        <div class="form-group"><label>Current EPF Balance (RM)</label><input type="text" inputmode="numeric" id="balance" value="100,000" min="0" oninput="formatCurrencyInput(this)"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-header">Income &amp; Contributions</div>
+    <div class="section-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Monthly Salary (RM)</label><input type="text" inputmode="numeric" id="salary" value="5,000" min="0" oninput="formatCurrencyInput(this)"></div>
+        <div class="form-group"><label>Salary Increase / Year (%)</label><input type="number" id="increment" value="0" min="0" max="20" step="0.5"></div>
+        <div class="form-group"><label>Annual Bonus (months)</label><input type="number" id="bonus" value="0" min="0" max="24" step="0.5"></div>
+        <div class="form-group"><label>Employee EPF (%)</label><input type="number" id="empPct" value="11" min="0" max="20" step="0.5"></div>
+        <div class="form-group"><label>Employer EPF (%)</label><input type="number" id="erPct" value="12" min="0" max="20" step="0.5"></div>
+        <div class="form-group"><label>EPF Dividend Rate (%)</label><input type="number" id="divRate" value="5" min="0" max="15" step="0.1"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-header">Rates &amp; Targets</div>
+    <div class="section-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Inflation Rate (%)</label><input type="number" id="inflation" value="3" min="0" max="15" step="0.1"></div>
+        <div class="form-group"><label>Capital Preservation (RM)</label><input type="text" inputmode="numeric" id="capPres" value="200,000" min="0" oninput="formatCurrencyInput(this)"><span class="hint">Ring-fenced amount you never touch</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="tab1" onclick="setMode(1)">Mode 1 : Your Desired Monthly Withdrawal</button>
+      <button class="mode-tab" id="tab2" onclick="setMode(2)">Mode 2 : Max Sustainable Withdrawal</button>
+    </div>
+    <div id="m1wrap" class="mode-content">
+      <div class="form-group full" style="margin:0">
+        <label>Monthly Withdrawal &mdash; Today&apos;s RM</label>
+        <input type="text" inputmode="numeric" id="withdrawal" value="3,000" min="0" style="max-width:200px;" oninput="formatCurrencyInput(this)">
+      </div>
+    </div>
+    <div id="m2note" class="mode-content" style="display:none">
+      <div class="mode-note">
+        <strong>Auto-solving mode:</strong> The calculator will find the maximum monthly withdrawal (in today&apos;s RM, inflation-adjusted to retirement) where your working pot lasts exactly to life expectancy &mdash; accounting for EPF dividends, inflation, and all compounding.
+      </div>
+    </div>
+    <div class="bridge">
+      <div class="bridge-left">
+        <div class="bridge-label">Today&apos;s RM</div>
+        <div class="bridge-value" id="bnToday">RM 3,000</div>
+        <div class="bridge-sub">per month</div>
+      </div>
+      <div class="bridge-center">
+        <span class="arrow">&#8594;</span>
+        <span id="bnMid">3% &times; 25yr</span>
+      </div>
+      <div class="bridge-right">
+        <div class="bridge-label">At Retirement Year 1</div>
+        <div class="bridge-value accent" id="bnRet">RM 6,281</div>
+        <div class="bridge-sub" id="bnRetSub">per month &middot; age 55</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="results-hero" id="resultsHero">
+    <div class="hero-label">Projected EPF Balance at Retirement</div>
+    <div class="hero-value" id="heroValue">RM 1,078,567</div>
+    <div class="hero-sub" id="heroSub">Retire at 55 &middot; Working pot: RM 878,567</div>
+  </div>
+
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card"><div class="kpi-label">Ring-fenced Capital</div><div class="kpi-value" id="kpiCap">RM 200,000</div><div class="kpi-sub">preserved upfront</div></div>
+    <div class="kpi-card hi"><div class="kpi-label">Withdrawal Yr 1</div><div class="kpi-value" id="kpiWd">RM 6,281/mo</div><div class="kpi-sub">RM 3,000/mo today</div></div>
+    <div class="kpi-card danger" id="kpiLastsCard"><div class="kpi-label" id="kpiLastsLabel">Lasts to Life Expectancy?</div><div class="kpi-value" id="kpiLasts">NO</div></div>
+    <div class="kpi-card danger" id="kpiDepleteCard"><div class="kpi-label">Working Pot Depleted</div><div class="kpi-value" id="kpiDeplete">Age 69</div></div>
+    <div class="kpi-card"><div class="kpi-label">Final Balance</div><div class="kpi-value" id="kpiFinal">RM 200,000</div><div class="kpi-sub" id="kpiFinalSub">at life expectancy</div></div>
+    <div class="kpi-card"><div class="kpi-label">Years to Retirement</div><div class="kpi-value" id="kpiYtr">25</div><div class="kpi-sub">years</div></div>
+  </div>
+
+  <div class="story-box" id="storyBox">
+    <h3>Your Retirement Story</h3>
+    <div id="storyText"></div>
+  </div>
+
+  <div class="chart-section">
+    <div class="chart-header">
+      <span class="chart-title">EPF Balance &mdash; Accumulation &amp; Drawdown</span>
+      <div class="chart-legend" id="mainLeg">
+        <span class="legend-item"><span class="legend-dot" style="background:#38a169"></span>Accumulation</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#2b6cb0"></span>Drawdown</span>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
+  </div>
+
+  <div class="chart-row">
+    <div class="chart-section" style="margin-bottom:0">
+      <div class="chart-header">
+        <span class="chart-title">Monthly Withdrawal</span>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:#d69e2e"></span>Nominal</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#a0aec0"></span>Today&apos;s RM</span>
+        </div>
+      </div>
+      <div class="chart-wrap small"><canvas id="wdChart"></canvas></div>
+    </div>
+    <div class="chart-section" style="margin-bottom:0">
+      <div class="chart-header">
+        <span class="chart-title">Annual Dividend</span>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:#38a169"></span>Accumulation</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#2b6cb0"></span>Retirement</span>
+        </div>
+      </div>
+      <div class="chart-wrap small"><canvas id="divChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="scenario-header">Scenario Comparison &mdash; Retirement Age</div>
+  <div class="scenario-grid" id="scenCards"></div>
+
+  <div class="chart-section">
+    <div class="chart-header">
+      <span class="chart-title">Balance Trajectory by Retirement Age</span>
+      <div class="chart-legend" id="scenLeg"></div>
+    </div>
+    <div class="chart-wrap"><canvas id="scenChart"></canvas></div>
+  </div>
+
+  <details class="disclaimer-section">
+    <summary>Read full disclaimer</summary>
+    <p>This EPF Retirement Simulator is an independent, third-party tool and has not been endorsed, approved, or verified by the Employees Provident Fund (EPF / KWSP) or any of its affiliates.</p>
+    <p>The names &quot;EPF&quot;, &quot;KWSP&quot;, &quot;Employees Provident Fund&quot;, and &quot;Kumpulan Wang Simpanan Pekerja&quot; are trademarks and/or registered trademarks of their respective owner(s). These names are used solely for descriptive and informational purposes. This simulator is not affiliated with, sponsored by, or connected to EPF / KWSP in any way.</p>
+    <p>All projections, figures, and estimates produced by this simulator are based on simplified assumptions (including but not limited to fixed dividend rates, linear salary increments, and constant inflation) which may not reflect real-world conditions, EPF policy changes, market fluctuations, tax regulations, or individual circumstances.</p>
+    <p>This simulator is provided for estimation and illustrative purposes only. It is not financial advice, nor a substitute for professional financial planning. Users should consult a licensed financial advisor and verify all calculations independently before making any retirement or investment decisions.</p>
+    <p>The accuracy of all calculations has been done on a best-effort basis only and has not been independently verified or audited. EPF / KWSP dividend rates, contribution rules, and withdrawal policies are subject to change at any time.</p>
+    <p>This simulator runs entirely in your browser. No personal data, inputs, or calculations are transmitted to, stored on, or processed by any external server.</p>
+    <p>This simulator is provided &quot;as is&quot; without warranty of any kind, express or implied, including but not limited to warranties of accuracy, reliability, merchantability, or fitness for a particular purpose.</p>
+    <p>By using this simulator, you acknowledge and agree that the developer(s) assume no liability whatsoever for any inaccuracies, errors, omissions, or for any financial loss, shortfall, or decision made in reliance on the outputs of this tool. Use is entirely at your own risk.</p>
+  </details>
+
+</div>
+
+<div class="footer">
+  <div>EPF Retirement Simulator &middot; Independent Third-Party Planning Tool</div>
+  <div>For estimation only &middot; Not financial advice</div>
+</div>
+
+<script>
+/* CALCULATION ENGINE — UNCHANGED */
+let mode = 1;
+let CH = {};
+let prevBal = null;
+
+function fmtInput(n){
+  if(!n && n!==0) return '';
+  const s = String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return s;
+}
+function formatCurrencyInput(input){
+  const digits = input.value.replace(/\D/g, '');
+  input.value = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function g(id){ return parseFloat(String(document.getElementById(id).value).replace(/,/g,''))||0; }
+
+function setMode(m){
+  mode = m;
+  document.getElementById('tab1').className = 'mode-tab'+(m===1?' active':'');
+  document.getElementById('tab2').className = 'mode-tab'+(m===2?' active':'');
+  document.getElementById('m1wrap').style.display = m===1?'':'none';
+  document.getElementById('m2note').style.display = m===2?'':'none';
+  update();
+}
+
+function accumulate(curAge, retAge, salary, inc, bonus, ep, er, dr, bal0){
+  const rate = ep/100+er/100, rows=[];
+  let bal=bal0;
+  for(let yr=0; curAge+yr<=retAge; yr++){
+    const sal=salary*Math.pow(1+inc/100,yr);
+    const contrib=sal*12*rate+sal*bonus*rate;
+    const div=(bal+contrib/2)*(dr/100);
+    const closing=bal+contrib+div;
+    rows.push({age:curAge+yr, opening:bal, contrib, div, closing});
+    bal=closing;
+  }
+  return rows;
+}
+
+function retire(accClosing, retAge, lifeExp, dr, wdToday, inf, cap, ytr){
+  const wdAtRet=wdToday*Math.pow(1+inf/100,ytr);
+  const rows=[];
+  let bal=accClosing-cap;
+  for(let yr=0; retAge+yr<=lifeExp; yr++){
+    const div=bal>0?bal*(dr/100):0;
+    const wdNom=bal>0?wdAtRet*12*Math.pow(1+inf/100,yr):0;
+    const closing=Math.max(bal+div-wdNom,0);
+    rows.push({age:retAge+yr, opening:bal, div, wdNom, wdReal:wdToday*12, wdAtRet, closing});
+    bal=closing;
+  }
+  return rows;
+}
+
+function solve(accClosing, retAge, lifeExp, dr, inf, cap, ytr){
+  const workPot=accClosing-cap;
+  if(workPot<=0) return 0;
+  const retYrs=lifeExp-retAge;
+  const ceil=(workPot/(retYrs*12))/Math.pow(1+inf/100,ytr);
+  let lo=0, hi=ceil*2, best=0;
+  for(let i=0;i<120;i++){
+    const mid=(lo+hi)/2;
+    if(mid<=0){lo=mid;continue;}
+    const wdAtRet=mid*Math.pow(1+inf/100,ytr);
+    let b=workPot, depEarly=false;
+    for(let yr=0;yr<=retYrs;yr++){
+      const div=b>0?b*(dr/100):0;
+      const w=b>0?wdAtRet*12*Math.pow(1+inf/100,yr):0;
+      b=Math.max(b+div-w,0);
+      if(b===0&&yr<retYrs){depEarly=true;break;}
+    }
+    if(!depEarly){best=mid;lo=mid;}else hi=mid;
+  }
+  return best;
+}
+
+function sim(retAgeOvr){
+  const curAge=g('curAge'), retAge=retAgeOvr||g('retAge'), lifeExp=g('lifeExp');
+  const sal=g('salary'), inc=g('increment'), bonus=g('bonus');
+  const ep=g('empPct'), er=g('erPct'), dr=g('divRate');
+  const inf=g('inflation'), cap=g('capPres'), bal0=g('balance');
+  const ytr=Math.max(retAge-curAge,0);
+  const accRows=accumulate(curAge,retAge,sal,inc,bonus,ep,er,dr,bal0);
+  const accClose=accRows[accRows.length-1].closing;
+  let wdToday=g('withdrawal');
+  if(mode===2) wdToday=solve(accClose,retAge,lifeExp,dr,inf,cap,ytr);
+  const wdAtRet=wdToday*Math.pow(1+inf/100,ytr);
+  const retRows=retire(accClose,retAge,lifeExp,dr,wdToday,inf,cap,ytr);
+  return {accRows,retRows,accClose,wdToday,wdAtRet,ytr,cap,retAge,lifeExp,inf,curAge};
+}
+
+function fmt(n){ return 'RM '+Math.round(n).toLocaleString('en-MY'); }
+function fmtK(n){ return n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(0)+'k':Math.round(n).toString(); }
+function mkChart(id,cfg){ if(CH[id]) CH[id].destroy(); CH[id]=new Chart(document.getElementById(id),cfg); }
+
+const FONT = { family:"-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", size:11 };
+const TK   = { color:'#a0aec0', font:FONT };
+const GR   = { color:'rgba(0,0,0,0.04)' };
+const GR0  = { display:false };
+
+function update(){
+  const data = sim();
+  const {accRows,retRows,accClose,wdToday,wdAtRet,ytr,cap,retAge,lifeExp,inf,curAge} = data;
+  const workPot=accClose-cap;
+  const depRow=retRows.find(r=>r.closing===0&&r.opening>0);
+  const depAge=depRow?depRow.age+1:null;
+  const finalWork=retRows[retRows.length-1].closing;
+  const finalTot=finalWork+cap;
+
+  document.getElementById('heroValue').textContent = fmt(accClose);
+  document.getElementById('heroSub').textContent = 'Retire at '+retAge+' \u00b7 Working pot: '+fmt(workPot);
+
+  const heroEl=document.getElementById('resultsHero');
+  if(prevBal!==null && accClose!==prevBal){
+    heroEl.classList.remove('flash-up','flash-down');
+    void heroEl.offsetWidth;
+    heroEl.classList.add(accClose>prevBal?'flash-up':'flash-down');
+  }
+  prevBal=accClose;
+
+  document.getElementById('kpiCap').textContent = fmt(cap);
+  document.getElementById('kpiWd').textContent = fmt(wdAtRet)+'/mo';
+  document.getElementById('kpiWd').parentElement.querySelector('.kpi-sub').textContent = fmt(wdToday)+'/mo today';
+
+  document.getElementById('kpiLastsLabel').textContent = 'Lasts to Age ' + lifeExp + '?';
+
+  const lasts = (depAge!==null && depAge<=lifeExp) ? 'NO' : 'YES';
+  const kpiLasts = document.getElementById('kpiLasts');
+  kpiLasts.textContent = lasts;
+  const kpiLastsCard = document.getElementById('kpiLastsCard');
+  kpiLastsCard.className = 'kpi-card ' + (lasts==='NO'?'danger':'success');
+
+  const depLabel = (depAge!==null && depAge<=lifeExp) ? 'Age ' + depAge : 'Beyond ' + lifeExp;
+  const kpiDeplete = document.getElementById('kpiDeplete');
+  kpiDeplete.textContent = depLabel;
+  const kpiDepleteCard = document.getElementById('kpiDepleteCard');
+  kpiDepleteCard.className = 'kpi-card ' + (depAge!==null&&depAge<=lifeExp?'danger':'success');
+
+  document.getElementById('kpiFinal').textContent = fmt(finalTot);
+  document.getElementById('kpiFinalSub').textContent = 'at age ' + lifeExp;
+  document.getElementById('kpiYtr').textContent = ytr;
+
+  document.getElementById('bnToday').textContent = fmt(wdToday);
+  document.getElementById('bnRet').textContent = fmt(wdAtRet)+'/mo';
+  document.getElementById('bnRetSub').textContent = 'per month \u00b7 age '+retAge;
+  document.getElementById('bnMid').textContent = inf+'% \u00d7 '+ytr+'yr';
+
+  const storyEl = document.getElementById('storyText');
+  const totalContrib = accRows.reduce((s,r) => s + r.contrib, 0);
+  const totalDivAcc = accRows.reduce((s,r) => s + r.div, 0);
+  const totalDivRet = retRows.reduce((s,r) => s + r.div, 0);
+  const totalWd = retRows.reduce((s,r) => s + r.wdNom, 0);
+
+  let storyParts = [];
+  storyParts.push('You are currently <strong>'+curAge+'</strong> years old and plan to retire at <strong>'+retAge+'</strong>. Your life expectancy is <strong>'+lifeExp+'</strong>.');
+  storyParts.push('By retirement, your EPF balance is projected to grow to <strong>'+fmt(accClose)+'</strong>. You will contribute about <strong>'+fmt(totalContrib)+'</strong> and earn <strong>'+fmt(totalDivAcc)+'</strong> in dividends.');
+  storyParts.push('You have set aside <strong>'+fmt(cap)+'</strong> as ring-fenced capital. Your spendable working pot is <strong>'+fmt(workPot)+'</strong>.');
+  if(mode===1){
+    storyParts.push('You plan to withdraw <strong>'+fmt(wdToday)+'</strong> per month in Year 1. With inflation at '+inf+'%, withdrawals rise over time.');
+  } else {
+    storyParts.push('Mode 2 calculates the <strong>maximum</strong> sustainable withdrawal: <strong>'+fmt(wdToday)+'</strong>/mo.');
+  }
+  if(depAge!==null && depAge<=lifeExp){
+    const shortfall = lifeExp - depAge;
+    storyParts.push('Your funds run out at age <strong>'+depAge+'</strong> \u2014 <strong>'+shortfall+' year(s)</strong> before your life expectancy. Final balance at age '+lifeExp+': <strong>'+fmt(finalTot)+'</strong> (ring-fenced only).');
+  } else if(depAge!==null && depAge>lifeExp){
+    const buffer = depAge - lifeExp;
+    storyParts.push('Your funds last beyond your life expectancy \u2014 they run out at age <strong>'+depAge+'</strong>. That is a buffer of <strong>'+buffer+' year(s)</strong>. Final balance at age '+lifeExp+': <strong>'+fmt(finalTot)+'</strong>.');
+  } else {
+    storyParts.push('Final balance at age '+lifeExp+': <strong>'+fmt(finalTot)+'</strong>.');
+  }
+  storyParts.push('During retirement, you will earn <strong>'+fmt(totalDivRet)+'</strong> in dividends and withdraw <strong>'+fmt(totalWd)+'</strong> total.');
+
+  let verdictText = '', verdictClass = '';
+  if(depAge!==null && depAge<=lifeExp){
+    verdictText = '\u26a0\ufe0f Your plan has a shortfall. Consider reducing withdrawals, retiring later, or saving more.';
+    verdictClass = 'bad';
+  } else if(depAge!==null && depAge>lifeExp){
+    verdictText = '\u2705 Your plan is sustainable! Your money lasts beyond your life expectancy.';
+    verdictClass = 'good';
+  } else {
+    verdictText = '\u2139\ufe0f Your plan ends exactly as projected. Review assumptions regularly.';
+    verdictClass = 'warn';
+  }
+
+  let storyHTML = storyParts.map(p => '<p>'+p+'</p>').join('');
+  storyHTML += '<div class="verdict '+verdictClass+'">'+verdictText+'</div>';
+  storyEl.innerHTML = storyHTML;
+
+  const accLabels = accRows.map(r=>'Age '+r.age);
+  const accData = accRows.map(r=>r.closing);
+  const retLabels = retRows.map(r=>'Age '+r.age);
+  const retData = retRows.map(r=>r.closing + cap);
+  const allLabels = [...accLabels, ...retLabels.slice(1)];
+  const allBal = [...accData, ...retData.slice(1)];
+  const splitIdx = accLabels.length-1;
+
+  mkChart('mainChart', {
+    type:'line',
+    data:{
+      labels:allLabels,
+      datasets:[
+        {
+          label:'Accumulation',
+          data:allBal.map((v,i)=> i<=splitIdx ? v : null),
+          borderColor:'#38a169', backgroundColor:'rgba(56,161,105,0.06)', fill:true,
+          tension:0.3, pointRadius:0, pointHoverRadius:5, borderWidth:2.5,
+        },
+        {
+          label:'Drawdown',
+          data:allBal.map((v,i)=> i>=splitIdx ? v : null),
+          borderColor:'#2b6cb0', backgroundColor:'rgba(43,108,176,0.06)', fill:true,
+          tension:0.3, pointRadius:0, pointHoverRadius:5, borderWidth:2.5,
+        }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+      plugins:{
+        legend:{ display:false },
+        tooltip:{ backgroundColor:'#1a202c', titleFont:FONT, bodyFont:FONT, padding:10, cornerRadius:6,
+          callbacks:{ label:ctx=>'RM '+Math.round(ctx.parsed.y).toLocaleString('en-MY') } }
+      },
+      scales:{
+        x:{ grid:GR0, ticks:{ ...TK, maxTicksLimit:12 } },
+        y:{ grid:GR, ticks:{ ...TK, callback:v=>v>=1000?fmtK(v):v } }
+      }
+    }
+  });
+
+  const wdLabels = retRows.map(r=>'Age '+r.age);
+  const wdNom = retRows.map(r=>r.wdNom/12);
+  const wdReal = retRows.map(r=>r.wdReal);
+
+  mkChart('wdChart', {
+    type:'line',
+    data:{
+      labels:wdLabels,
+      datasets:[
+        { label:'Nominal', data:wdNom, borderColor:'#d69e2e', tension:0.3, pointRadius:0, pointHoverRadius:5, borderWidth:2.5 },
+        { label:"Today's RM", data:wdReal, borderColor:'#a0aec0', tension:0.3, pointRadius:0, pointHoverRadius:5, borderWidth:2.5, borderDash:[5,5] }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+      plugins:{
+        legend:{ display:false },
+        tooltip:{ backgroundColor:'#1a202c', titleFont:FONT, bodyFont:FONT, padding:10, cornerRadius:6,
+          callbacks:{ label:ctx=>'RM '+Math.round(ctx.parsed.y).toLocaleString('en-MY')+'/mo' } }
+      },
+      scales:{
+        x:{ grid:GR0, ticks:{ ...TK, maxTicksLimit:10 } },
+        y:{ grid:GR, ticks:{ ...TK, callback:v=>v>=1000?fmtK(v):v } }
+      }
+    }
+  });
+
+  const divAcc = accRows.map(r=>r.div);
+  const divRet = retRows.map(r=>r.div);
+
+  mkChart('divChart', {
+    type:'bar',
+    data:{
+      labels:allLabels,
+      datasets:[
+        { label:'Accumulation', data:[...divAcc, ...Array(retRows.length-1).fill(null)], backgroundColor:'rgba(56,161,105,0.7)', borderColor:'#38a169', borderWidth:0, borderRadius:3, barPercentage:0.7 },
+        { label:'Retirement', data:[...Array(accRows.length-1).fill(null), ...divRet], backgroundColor:'rgba(43,108,176,0.7)', borderColor:'#2b6cb0', borderWidth:0, borderRadius:3, barPercentage:0.7 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{ display:false },
+        tooltip:{ backgroundColor:'#1a202c', titleFont:FONT, bodyFont:FONT, padding:10, cornerRadius:6,
+          callbacks:{ label:ctx=>'RM '+Math.round(ctx.parsed.y).toLocaleString('en-MY') } }
+      },
+      scales:{
+        x:{ grid:GR0, ticks:{ ...TK, maxTicksLimit:12 } },
+        y:{ grid:GR, ticks:{ ...TK, callback:v=>v>=1000?fmtK(v):v } }
+      }
+    }
+  });
+
+  const retAges = [53,55,57];
+  const scenarioData = retAges.map(ra => {
+    const d = sim(ra);
+    const wPot = d.accClose - cap;
+    const dep = d.retRows.find(r=>r.closing===0&&r.opening>0);
+    const depAge2 = dep ? dep.age+1 : null;
+    return { ra, pot: d.accClose, wd: d.wdAtRet, wdToday: d.wdToday, workPot: wPot, depAge: depAge2, final: d.retRows[d.retRows.length-1].closing + cap };
+  });
+
+  const colors = ['#e53e3e','#d69e2e','#2b6cb0'];
+  const activeIdx = retAges.indexOf(retAge);
+  const scenContainer = document.getElementById('scenCards');
+  scenContainer.innerHTML = scenarioData.map((s,i) =>
+    '<div class="scenario-card'+(i===activeIdx?' active':'')+'">'+
+      '<div class="sc-title" style="color:'+colors[i]+'">Retire at '+s.ra+'</div>'+
+      '<div class="sc-row"><span class="sc-label">Pot at Retirement</span><span class="sc-value">'+fmt(s.pot)+'</span></div>'+
+      '<div class="sc-row"><span class="sc-label">WD Yr 1 (Nominal)</span><span class="sc-value">'+fmt(s.wd)+'/mo</span></div>'+
+      '<div class="sc-row"><span class="sc-label">WD Today\'s RM</span><span class="sc-value">'+fmt(s.wdToday)+'/mo</span></div>'+
+      '<div class="sc-row"><span class="sc-label">Working Pot</span><span class="sc-value" style="color:'+(s.depAge!==null&&s.depAge<=lifeExp?'var(--danger)':'var(--success)')+'">'+(s.depAge!==null&&s.depAge<=lifeExp?'Age '+s.depAge:'Beyond '+lifeExp)+'</span></div>'+
+      '<div class="sc-row"><span class="sc-label">Final Balance</span><span class="sc-value">'+fmt(s.final)+'</span></div>'+
+    '</div>'
+  ).join('');
+
+  document.getElementById('scenLeg').innerHTML = scenarioData.map((s,i) =>
+    '<span class="legend-item"><span class="legend-dot" style="background:'+colors[i]+'"></span>Retire at '+s.ra+'</span>'
+  ).join('');
+
+  const scenLabels = retRows.map(r=>'Age '+r.age);
+  const scenDatasets = scenarioData.map((s,i) => ({
+    label:'Retire at '+s.ra,
+    data: sim(s.ra).retRows.map(r=>r.closing + cap),
+    borderColor:colors[i], tension:0.3, pointRadius:0, pointHoverRadius:5, borderWidth:2.5,
+  }));
+
+  mkChart('scenChart', {
+    type:'line',
+    data:{ labels:scenLabels, datasets:scenDatasets },
+    options:{
+      responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+      plugins:{
+        legend:{ display:false },
+        tooltip:{ backgroundColor:'#1a202c', titleFont:FONT, bodyFont:FONT, padding:10, cornerRadius:6,
+          callbacks:{ label:ctx=>ctx.dataset.label+': RM '+Math.round(ctx.parsed.y).toLocaleString('en-MY') } }
+      },
+      scales:{
+        x:{ grid:GR0, ticks:{ ...TK, maxTicksLimit:12 } },
+        y:{ grid:GR, ticks:{ ...TK, callback:v=>v>=1000?fmtK(v):v } }
+      }
+    }
+  });
+}
+
+/* PDF REPORT */
+function downloadReport() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF('p', 'mm', 'a4');
+  const pageWidth = 210;
+  const margin = 14;
+  const usableWidth = pageWidth - 2 * margin;
+  let y = margin;
+
+  function addFooter(pageNum) {
+    const totalPages = doc.internal.getNumberOfPages();
+    doc.setFontSize(8);
+    doc.setTextColor(150);
+    doc.text('Generated: ' + new Date().toLocaleString(), margin, 285);
+    doc.text('Page ' + pageNum + ' of ' + totalPages, pageWidth - margin - 22, 285);
+    doc.setDrawColor(200);
+    doc.line(margin, 280, pageWidth - margin, 280);
+  }
+
+  const data = sim();
+  const { accRows, retRows, accClose, wdToday, wdAtRet, ytr, cap, retAge, lifeExp, inf, curAge } = data;
+  const workPot = accClose - cap;
+  const depRow = retRows.find(r => r.closing === 0 && r.opening > 0);
+  const depAge = depRow ? depRow.age + 1 : null;
+  const finalTot = retRows[retRows.length - 1].closing + cap;
+  const totalContrib = accRows.reduce((s, r) => s + r.contrib, 0);
+  const totalDivAcc = accRows.reduce((s, r) => s + r.div, 0);
+  const totalDivRet = retRows.reduce((s, r) => s + r.div, 0);
+  const totalWd = retRows.reduce((s, r) => s + r.wdNom, 0);
+
+  let statusText = '';
+  let statusRecommend = '';
+  if (depAge !== null && depAge <= lifeExp) {
+    statusText = 'WARNING: Funds run out before life expectancy.';
+    statusRecommend = 'Consider reducing your monthly withdrawal, delaying retirement, or increasing your savings rate.';
+  } else if (depAge !== null && depAge > lifeExp) {
+    statusText = 'SUSTAINABLE: Funds last beyond your life expectancy.';
+    statusRecommend = 'Your plan has a comfortable buffer. Review your spending or consider legacy goals.';
+  } else {
+    statusText = 'Your plan ends exactly as projected.';
+    statusRecommend = 'Review your assumptions regularly and monitor actual market returns.';
+  }
+
+  doc.setFontSize(22);
+  doc.setTextColor(20);
+  doc.text('EPF Retirement Planning Report', margin, y);
+  y += 8;
+  doc.setFontSize(11);
+  doc.setTextColor(100);
+  doc.text('Prepared on: ' + new Date().toLocaleString(), margin, y);
+  y += 10;
+
+  doc.setFontSize(14);
+  doc.setTextColor(0);
+  doc.text('1. Executive Summary', margin, y);
+  y += 6;
+  doc.setFontSize(10);
+  doc.setTextColor(50);
+
+  const summaryPara1 =
+    'You are currently ' + curAge + ' years old and plan to retire at ' + retAge + ', with a life expectancy of ' + lifeExp + '. ' +
+    'Based on your current EPF balance of ' + fmt(accClose) + ' projected at retirement, and a monthly withdrawal of ' + fmt(wdToday) + " (in today's Ringgit), " +
+    'your spendable working pot of ' + fmt(workPot) + ' is estimated to last until age ' + (depAge !== null ? depAge : 'beyond ' + lifeExp) + '. ' +
+    'During accumulation, you will contribute ' + fmt(totalContrib) + ' and earn ' + fmt(totalDivAcc) + ' in dividends. ' +
+    'During retirement, your remaining pot will generate ' + fmt(totalDivRet) + ' in dividends while you withdraw ' + fmt(totalWd) + ' in total.';
+
+  const summaryPara2 = 'Verdict: ' + statusText + ' ' + statusRecommend;
+
+  const split1 = doc.splitTextToSize(summaryPara1, usableWidth);
+  doc.text(split1, margin, y);
+  y += split1.length * 5 + 4;
+  doc.setTextColor(0);
+  const split2 = doc.splitTextToSize(summaryPara2, usableWidth);
+  doc.text(split2, margin, y);
+  y += split2.length * 5 + 8;
+
+  doc.setFontSize(14);
+  doc.setTextColor(0);
+  doc.text('2. Key Projection Metrics', margin, y);
+  y += 6;
+
+  doc.autoTable({
+    startY: y,
+    head: [['Metric', 'Value']],
+    body: [
+      ['Current Age', curAge],
+      ['Retirement Age', retAge],
+      ['Life Expectancy', lifeExp],
+      ['EPF Balance at Retirement', fmt(accClose)],
+      ['Ring-fenced Capital', fmt(cap)],
+      ['Working Pot (spendable)', fmt(workPot)],
+      ["Monthly Withdrawal (Today's RM)", fmt(wdToday)],
+      ['Monthly Withdrawal (Nominal Yr 1)', fmt(wdAtRet)],
+      ['Funds Deplete At', depAge !== null ? depAge : '> ' + lifeExp],
+      ['Final Balance at Life Expectancy', fmt(finalTot)],
+      ['Total Contributions', fmt(totalContrib)],
+      ['Total Dividends (Accumulation)', fmt(totalDivAcc)],
+      ['Total Dividends (Retirement)', fmt(totalDivRet)],
+      ['Total Withdrawals', fmt(totalWd)],
+    ],
+    theme: 'striped',
+    headStyles: { fillColor: [43, 108, 176], textColor: [255, 255, 255], fontSize: 9, fontStyle: 'bold' },
+    bodyStyles: { fontSize: 9 },
+    margin: { left: margin, right: margin },
+    didDrawPage: function(d) { addFooter(d.pageNumber); }
+  });
+
+  doc.addPage();
+  addFooter(2);
+  y = margin;
+
+  doc.setFontSize(14);
+  doc.setTextColor(0);
+  doc.text('3. Balance Trajectory', margin, y);
+  y += 5;
+
+  const mainCanvas = document.getElementById('mainChart');
+  if (mainCanvas) {
+    const mainImg = mainCanvas.toDataURL('image/png');
+    doc.addImage(mainImg, 'PNG', margin, y, usableWidth, 60);
+    y += 65;
+  }
+
+  doc.setFontSize(14);
+  doc.text('4. Withdrawal & Dividend Profile', margin, y);
+  y += 5;
+
+  const wdCanvas = document.getElementById('wdChart');
+  const divCanvas = document.getElementById('divChart');
+  if (wdCanvas && divCanvas) {
+    const wdImg = wdCanvas.toDataURL('image/png');
+    const divImg = divCanvas.toDataURL('image/png');
+    const halfWidth = (usableWidth - 6) / 2;
+    const chartHeight = 42;
+    doc.addImage(wdImg, 'PNG', margin, y, halfWidth, chartHeight);
+    doc.addImage(divImg, 'PNG', margin + halfWidth + 6, y, halfWidth, chartHeight);
+    y += chartHeight + 8;
+  }
+
+  doc.setFontSize(14);
+  doc.text('5. Scenario Comparison (Retirement Age)', margin, y);
+  y += 5;
+
+  const scenCanvas = document.getElementById('scenChart');
+  if (scenCanvas) {
+    const scenImg = scenCanvas.toDataURL('image/png');
+    doc.addImage(scenImg, 'PNG', margin, y, usableWidth, 42);
+    y += 48;
+  }
+
+  doc.addPage();
+  addFooter(3);
+  y = margin;
+
+  doc.setFontSize(14);
+  doc.setTextColor(0);
+  doc.text('6. Important Disclaimer', margin, y);
+  y += 6;
+
+  doc.setFontSize(9);
+  doc.setTextColor(80);
+
+  const disclaimerFull =
+    'This EPF Retirement Simulator is an independent, third-party tool and has not been endorsed, approved, or verified by the Employees Provident Fund (EPF / KWSP) or any of its affiliates.\n\n' +
+    'The names "EPF", "KWSP", "Employees Provident Fund", and "Kumpulan Wang Simpanan Pekerja" are trademarks and/or registered trademarks of their respective owner(s). These names are used solely for descriptive and informational purposes. This simulator is not affiliated with, sponsored by, or connected to EPF / KWSP in any way.\n\n' +
+    'All projections, figures, and estimates produced by this simulator are based on simplified assumptions (including but not limited to fixed dividend rates, linear salary increments, and constant inflation) which may not reflect real-world conditions, EPF policy changes, market fluctuations, tax regulations, or individual circumstances.\n\n' +
+    'This simulator is provided for estimation and illustrative purposes only. It is not financial advice, nor a substitute for professional financial planning. Users should consult a licensed financial advisor and verify all calculations independently before making any retirement or investment decisions.\n\n' +
+    'The accuracy of all calculations has been done on a best-effort basis only and has not been independently verified or audited. EPF / KWSP dividend rates, contribution rules, and withdrawal policies are subject to change at any time.\n\n' +
+    'This simulator runs entirely in your browser. No personal data, inputs, or calculations are transmitted to, stored on, or processed by any external server.\n\n' +
+    'This simulator is provided "as is" without warranty of any kind, express or implied, including but not limited to warranties of accuracy, reliability, merchantability, or fitness for a particular purpose.\n\n' +
+    'By using this simulator, you acknowledge and agree that the developer(s) assume no liability whatsoever for any inaccuracies, errors, omissions, or for any financial loss, shortfall, or decision made in reliance on the outputs of this tool. Use is entirely at your own risk.';
+
+  const splitDisc = doc.splitTextToSize(disclaimerFull, usableWidth);
+  doc.text(splitDisc, margin, y);
+
+  doc.save('EPF_Retirement_Report.pdf');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const inputs = document.querySelectorAll('input');
+  inputs.forEach(inp => inp.addEventListener('input', update));
+  update();
+});
+</script>
+</body>
+</html>
